@@ -1,7 +1,20 @@
-import { ArrowRight, Briefcase, Landmark, Sprout } from 'lucide-react';
-import { motion } from 'motion/react';
+import {
+  ArrowRight,
+  Briefcase,
+  ChevronLeft,
+  ChevronRight,
+  Code2,
+  Github,
+  Landmark,
+  Mail,
+  MessageCircle,
+  Sprout,
+} from 'lucide-react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import CircularText from '../components/CircularText';
+import CurvedLoop from '../components/CurvedLoop';
 import type { AppTab } from '../components/BottomTabBar';
 import { DEFAULT_ADMIN_IMAGES, readAdminConfig } from '../lib/adminConfig';
 
@@ -12,9 +25,47 @@ interface IntroFlowPageProps {
 export function IntroFlowPage({ onEnter }: IntroFlowPageProps) {
   const { t, i18n } = useTranslation();
   const isOdia = i18n.language.startsWith('or');
+  const reduceMotion = useReducedMotion();
   const adminConfig = readAdminConfig();
   const heroImage =
     adminConfig.images.formThumb || DEFAULT_ADMIN_IMAGES.formThumb;
+
+  const slides = [
+    {
+      src: '/images/front-farmers-mobile.jpg',
+      title: t('intro.slide1Title'),
+      alt: t('intro.slide1Alt'),
+    },
+    {
+      src: '/images/front-potato-mandi.jpg',
+      title: t('intro.slide2Title'),
+      alt: t('intro.slide2Alt'),
+    },
+    {
+      src: '/images/front-onion-mandi.jpg',
+      title: t('intro.slide3Title'),
+      alt: t('intro.slide3Alt'),
+    },
+  ];
+
+  const [slideIndex, setSlideIndex] = useState(0);
+  const [slideDirection, setSlideDirection] = useState(1);
+  const [sliderPaused, setSliderPaused] = useState(false);
+
+  useEffect(() => {
+    if (sliderPaused || reduceMotion) return undefined;
+    const timer = window.setInterval(() => {
+      setSlideDirection(1);
+      setSlideIndex((prev) => (prev + 1) % slides.length);
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [sliderPaused, reduceMotion, slides.length]);
+
+  const goToSlide = (nextIdx: number) => {
+    const normalized = (nextIdx + slides.length) % slides.length;
+    setSlideDirection(normalized >= slideIndex ? 1 : -1);
+    setSlideIndex(normalized);
+  };
 
   const handleLanguageSwitch = (nextLang: 'en' | 'or') => {
     if (i18n.language !== nextLang) {
@@ -47,6 +98,8 @@ export function IntroFlowPage({ onEnter }: IntroFlowPageProps) {
       Icon: Briefcase,
     },
   ];
+
+  const activeSlide = slides[slideIndex] ?? slides[0]!;
 
   return (
     <div
@@ -154,6 +207,85 @@ export function IntroFlowPage({ onEnter }: IntroFlowPageProps) {
             </p>
           </div>
 
+          {/* Sliding Light-Background Photo Showcase (right after circle) */}
+          <section
+            aria-label={activeSlide.title}
+            onMouseEnter={() => setSliderPaused(true)}
+            onMouseLeave={() => setSliderPaused(false)}
+            className="mt-3 w-full max-w-3xl rounded-2xl border border-primary/15 bg-white/85 p-2 shadow-sm backdrop-blur-sm"
+          >
+            <div className="relative h-[180px] w-full overflow-hidden rounded-xl bg-background-card sm:h-[220px]">
+              <AnimatePresence initial={false} mode="popLayout" custom={slideDirection}>
+                <motion.div
+                  key={activeSlide.src}
+                  custom={slideDirection}
+                  variants={{
+                    enter: (dir: number) =>
+                      reduceMotion
+                        ? { opacity: 0 }
+                        : { x: `${dir * 100}%`, opacity: 0.35 },
+                    center: { x: 0, opacity: 1 },
+                    exit: (dir: number) =>
+                      reduceMotion
+                        ? { opacity: 0 }
+                        : { x: `${dir * -100}%`, opacity: 0.35 },
+                  }}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-0 h-full w-full"
+                >
+                  <img
+                    src={activeSlide.src}
+                    alt={activeSlide.alt}
+                    className="h-full w-full object-cover"
+                  />
+                </motion.div>
+              </AnimatePresence>
+
+              <button
+                type="button"
+                aria-label={t('intro.slidePrev')}
+                onClick={() => goToSlide(slideIndex - 1)}
+                className="absolute left-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-primary/20 bg-white/90 text-primary-dark shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ChevronLeft size={18} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                aria-label={t('intro.slideNext')}
+                onClick={() => goToSlide(slideIndex + 1)}
+                className="absolute right-1 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full border border-primary/20 bg-white/90 text-primary-dark shadow-sm transition-colors hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <ChevronRight size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-1">
+              <p className="text-left text-xs font-bold text-primary-dark sm:text-sm">
+                {activeSlide.title}
+              </p>
+              <div className="flex items-center gap-1">
+                {slides.map((slide, idx) => (
+                  <button
+                    key={slide.src}
+                    type="button"
+                    aria-label={slide.title}
+                    aria-pressed={idx === slideIndex}
+                    onClick={() => goToSlide(idx)}
+                    className={`h-[10px] rounded-full transition-all ${
+                      idx === slideIndex
+                        ? 'w-3 bg-primary'
+                        : 'w-[10px] bg-primary/25 hover:bg-primary/45'
+                    }`}
+                  />
+                ))}
+              </div>
+            </div>
+          </section>
+
           <h1 className="mt-3 max-w-2xl text-2xl font-bold leading-tight text-text sm:text-3xl">
             {t('intro.headline')}
           </h1>
@@ -199,8 +331,72 @@ export function IntroFlowPage({ onEnter }: IntroFlowPageProps) {
         </motion.div>
       </main>
 
-      <footer className="mx-auto w-full max-w-5xl px-3 py-2 text-center text-xs text-text-muted">
-        {t('intro.title')} • {t('intro.badge')}
+      <footer className="w-full border-t border-background-muted py-3 text-text-muted">
+        <div className="mb-2 w-full">
+          <CurvedLoop
+            marqueeText={t('footer.marquee')}
+            shape="arc"
+            speed={1.5}
+            curveAmount={140}
+            direction="left"
+            fontSize={56}
+            fontWeight={800}
+            color="#1E5631"
+            separator="✦"
+            separatorColor="#C2410C"
+            edgeFade={0.2}
+            interactive
+            pauseOnHover
+          />
+        </div>
+
+        <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-between gap-2 px-3 sm:flex-row">
+          <p className="text-xs font-medium text-text-muted">
+            {t('intro.title')} • {t('intro.badge')}
+          </p>
+
+          <nav
+            aria-label={t('footer.connectLabel')}
+            className="flex flex-wrap items-center justify-center gap-1"
+          >
+            <a
+              href="https://github.com/pabitralenka07"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-background-muted bg-background-card px-2 py-0.5 text-xs font-bold text-text transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-dark"
+            >
+              <Github size={14} aria-hidden="true" />
+              <span>{t('footer.github')}</span>
+            </a>
+            <a
+              href="https://github.com/pabitralenka07/FasalDristi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-background-muted bg-background-card px-2 py-0.5 text-xs font-bold text-text transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-dark"
+            >
+              <Code2 size={14} aria-hidden="true" />
+              <span>{t('footer.repository')}</span>
+            </a>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(
+                'FasalDrishti — Odisha Smart Mandi Advisor: https://github.com/pabitralenka07/FasalDristi',
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-background-muted bg-background-card px-2 py-0.5 text-xs font-bold text-text transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-dark"
+            >
+              <MessageCircle size={14} aria-hidden="true" />
+              <span>{t('footer.whatsapp')}</span>
+            </a>
+            <a
+              href="mailto:pabitralenka489@gmail.com"
+              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-background-muted bg-background-card px-2 py-0.5 text-xs font-bold text-text transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-dark"
+            >
+              <Mail size={14} aria-hidden="true" />
+              <span>{t('footer.email')}</span>
+            </a>
+          </nav>
+        </div>
       </footer>
     </div>
   );

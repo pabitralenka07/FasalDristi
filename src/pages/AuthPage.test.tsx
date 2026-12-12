@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
+import { ADMIN_DEFAULT_PASSWORD, ADMIN_PHONE } from '../lib/auth';
 import type { MandiInfo } from '../types/advisor';
 import { AuthPage } from './AuthPage';
 
@@ -105,5 +106,56 @@ describe('AuthPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to advisor' }));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports Admin-only login mode without farmer signup tabs and rejects non-admin credentials', async () => {
+    const onSuccess = vi.fn();
+    render(
+      <AuthPage
+        initialMode="admin"
+        adminOnly
+        mandis={MANDIS}
+        defaultMandi="Hindol"
+        onSuccess={onSuccess}
+        onBack={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('heading', { name: /Admin sign in/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', { name: 'Create account' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Mobile number/i), {
+      target: { value: '9876543210' },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
+      target: { value: 'wrongpass' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign in as Admin/i }));
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Mobile number or password is incorrect/i),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText(/Mobile number/i), {
+      target: { value: ADMIN_PHONE },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
+      target: { value: ADMIN_DEFAULT_PASSWORD },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign in as Admin/i }));
+
+    await waitFor(() => {
+      expect(onSuccess).toHaveBeenCalledWith(
+        expect.objectContaining({
+          phone: ADMIN_PHONE,
+          role: 'admin',
+        }),
+      );
+    });
   });
 });

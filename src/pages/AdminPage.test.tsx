@@ -1,14 +1,26 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import App from '../App';
 import i18n from '../i18n';
 import { getDefaultAdminConfig } from '../lib/adminConfig';
+import {
+  ADMIN_DEFAULT_PASSWORD,
+  ADMIN_PHONE,
+  signInUser,
+  signUpUser,
+} from '../lib/auth';
 import { AdminPage } from './AdminPage';
 import { Home } from './Home';
 
 describe('AdminPage', () => {
   beforeEach(async () => {
     window.localStorage.clear();
+    window.history.replaceState({}, '', '/');
     await i18n.changeLanguage('en');
+  });
+
+  afterEach(() => {
+    window.history.replaceState({}, '', '/');
   });
 
   it('updates photo path, site subtitle, and mandi price override, then resets defaults', () => {
@@ -69,7 +81,7 @@ describe('AdminPage', () => {
     expect(formImgInput).toHaveValue('/images/odisha-potato-field.jpg');
   });
 
-  it('opens from Home menu and applies saved text and price changes live', async () => {
+  it('hides Admin Panel from guests and farmers, and allows access only to signed-in admin', async () => {
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       configurable: true,
@@ -83,6 +95,31 @@ describe('AdminPage', () => {
         removeListener: () => {},
         dispatchEvent: () => true,
       }),
+    });
+
+    const firstRender = render(<Home />);
+    expect(
+      screen.queryByRole('button', { name: 'Admin Panel' }),
+    ).not.toBeInTheDocument();
+    firstRender.unmount();
+
+    await signUpUser({
+      name: 'Ramesh Swain',
+      phone: '9876543210',
+      mandi: 'Hindol',
+      password: 'password123',
+      confirmPassword: 'password123',
+    });
+
+    const farmerRender = render(<Home />);
+    expect(
+      screen.queryByRole('button', { name: 'Admin Panel' }),
+    ).not.toBeInTheDocument();
+    farmerRender.unmount();
+
+    await signInUser({
+      phone: ADMIN_PHONE,
+      password: ADMIN_DEFAULT_PASSWORD,
     });
 
     render(<Home />);
@@ -103,5 +140,43 @@ describe('AdminPage', () => {
         screen.getByText('Verified Odisha potato rates'),
       ).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    expect(
+      screen.queryByRole('button', { name: 'Admin Panel' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens Admin-only login at /admin URL and unlocks Admin Panel for admin', async () => {
+    window.history.replaceState({}, '', '/admin');
+    render(<App />);
+
+    expect(
+      screen.getByRole('heading', { name: /Admin sign in/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('tab', { name: 'Create account' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText(/Mobile number/i), {
+      target: { value: ADMIN_PHONE },
+    });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
+      target: { value: ADMIN_DEFAULT_PASSWORD },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Sign in as Admin/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { name: 'Admin Panel' }),
+      ).toBeInTheDocument();
+    });
+    expect(window.location.pathname).toBe('/admin');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back to advisor' }));
+    expect(window.location.pathname).toBe('/');
+    expect(
+      screen.getByRole('heading', { name: 'FasalDrishti' }),
+    ).toBeInTheDocument();
   });
 });

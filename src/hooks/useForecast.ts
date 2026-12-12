@@ -37,6 +37,7 @@ export function useForecast(
       return;
     }
 
+    let cancelled = false;
     const reqId = ++reqIdRef.current;
 
     if (!isOnline) {
@@ -54,7 +55,7 @@ export function useForecast(
 
     void getForecast(mandi, crop)
       .then((response) => {
-        if (reqIdRef.current !== reqId) {
+        if (cancelled || reqIdRef.current !== reqId) {
           return;
         }
         const ts = saveCachedForecast(mandi, response);
@@ -64,7 +65,7 @@ export function useForecast(
         setLoading(false);
       })
       .catch((err: unknown) => {
-        if (reqIdRef.current !== reqId) {
+        if (cancelled || reqIdRef.current !== reqId) {
           return;
         }
         setError(
@@ -72,6 +73,10 @@ export function useForecast(
         );
         setLoading(false);
       });
+
+    return () => {
+      cancelled = true;
+    };
   }, [mandi, crop, isOnline, retryTick]);
 
   return { data, savedAt, isSaved, loading, error, retry };

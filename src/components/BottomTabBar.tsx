@@ -1,7 +1,7 @@
-import { Briefcase, Landmark, LineChart, ShieldCheck, Sprout } from 'lucide-react';
+import { Briefcase, CloudSun, Landmark, LineChart, Sprout } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-export type AppTab = 'advice' | 'prices' | 'reliability' | 'schemes' | 'business';
+export type AppTab = 'advice' | 'prices' | 'weather' | 'schemes' | 'business';
 
 interface BottomTabBarProps {
   activeTab: AppTab;
@@ -14,7 +14,7 @@ export function BottomTabBar({ activeTab, onChange }: BottomTabBarProps) {
   const tabs: { id: AppTab; label: string; Icon: typeof Sprout }[] = [
     { id: 'advice', label: t('tabs.advice'), Icon: Sprout },
     { id: 'prices', label: t('tabs.prices'), Icon: LineChart },
-    { id: 'reliability', label: t('tabs.reliability'), Icon: ShieldCheck },
+    { id: 'weather', label: t('tabs.weather'), Icon: CloudSun },
     { id: 'schemes', label: t('tabs.schemes'), Icon: Landmark },
     { id: 'business', label: t('tabs.business'), Icon: Briefcase },
   ];

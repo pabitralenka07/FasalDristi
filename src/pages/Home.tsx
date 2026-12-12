@@ -27,7 +27,6 @@ import { UpdateToast } from '../components/UpdateToast';
 import { useForecast } from '../hooks/useForecast';
 import { useInstallPrompt } from '../hooks/useInstallPrompt';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { useReliability } from '../hooks/useReliability';
 import { adaptToForecastResponse } from '../lib/adaptForecast';
 import {
   LATEST_DATA_DATE,
@@ -43,7 +42,12 @@ import {
   type AdminConfig,
 } from '../lib/adminConfig';
 import { formatTemplate, getPack } from '../lib/advisorI18n';
-import { readAuthSession, signOutUser, type UserSession } from '../lib/auth';
+import {
+  isAdminSession,
+  readAuthSession,
+  signOutUser,
+  type UserSession,
+} from '../lib/auth';
 import { formatRupee } from '../lib/format';
 import { AdminPage } from './AdminPage';
 import { AuthPage, type AuthMode } from './AuthPage';
@@ -71,7 +75,7 @@ import {
 } from '../types/advisor';
 
 const PriceChart = lazy(() => import('../components/PriceChart'));
-const ReliabilityPanel = lazy(() => import('../components/ReliabilityPanel'));
+const WeatherPanel = lazy(() => import('../components/WeatherPanel'));
 const SchemesPanel = lazy(() => import('../components/SchemesPanel'));
 const BusinessPanel = lazy(() => import('../components/BusinessPanel'));
 
@@ -146,11 +150,27 @@ function TabSuspenseFallback({
   );
 }
 
-export interface HomeProps {
-  initialTab?: AppTab;
+function isAdminPath(): boolean {
+  if (typeof window === 'undefined') return false;
+  return window.location.pathname.replace(/\/+$/, '') === '/admin';
 }
 
-export function Home({ initialTab = 'advice' }: HomeProps = {}) {
+function syncAdminUrl(open: boolean): void {
+  if (typeof window === 'undefined' || !window.history?.pushState) return;
+  const onAdmin = isAdminPath();
+  if (open && !onAdmin) {
+    window.history.pushState({}, '', '/admin');
+  } else if (!open && onAdmin) {
+    window.history.pushState({}, '', '/');
+  }
+}
+
+export interface HomeProps {
+  initialTab?: AppTab;
+  onReturnToIntro?: () => void;
+}
+
+export function Home({ initialTab = 'advice', onReturnToIntro }: HomeProps = {}) {
   const { t, i18n } = useTranslation();
   const lang: Language = i18n.language.startsWith('or') ? 'or' : 'en';
 
@@ -167,10 +187,14 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
   const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [howItWorksOpen, setHowItWorksOpen] = useState<boolean>(false);
-  const [adminPageOpen, setAdminPageOpen] = useState<boolean>(false);
   const [adminConfig, setAdminConfig] = useState<AdminConfig>(readAdminConfig);
   const [userSession, setUserSession] = useState<UserSession | null>(readAuthSession);
-  const [authPageMode, setAuthPageMode] = useState<AuthMode | null>(null);
+  const [adminPageOpen, setAdminPageOpen] = useState<boolean>(
+    () => isAdminPath() && isAdminSession(readAuthSession()),
+  );
+  const [authPageMode, setAuthPageMode] = useState<AuthMode | null>(
+    () => (isAdminPath() && !isAdminSession(readAuthSession()) ? 'admin' : null),
+  );
 
   const basePack = getPack(lang);
   const textOverrides = adminConfig.text[lang];
@@ -244,13 +268,6 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     'potato',
     isOnline,
   );
-  const {
-    data: reliability,
-    loading: loadingReliability,
-    error: reliabilityError,
-    isSaved: isReliabilitySaved,
-    retry: retryReliability,
-  } = useReliability(lowerMandiId, 'potato', isOnline);
 
   const effectiveRentInput = storage === 'cold' ? Number(rent) : 0;
   const currentQtyQtl = quantityToQuintals(Number(quantity), unit);
@@ -276,17 +293,16 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     }
   }, [isDesktop]);
 
-  const scrollToSlipOnPhone = useCallback(() => {
-    if (window.innerWidth >= 860) return;
+  const scrollToSlipOnSubmit = useCallback(() => {
     window.requestAnimationFrame(() => {
       const el = slipRef.current;
-      if (!el) return;
+      if (!el || typeof el.scrollIntoView !== 'function') return;
       const prefersReduced =
         typeof window.matchMedia === 'function' &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       el.scrollIntoView({
         behavior: prefersReduced ? 'auto' : 'smooth',
-        block: 'start',
+        block: window.innerWidth < 860 ? 'start' : 'nearest',
       });
     });
   }, []);
@@ -294,9 +310,9 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
   useEffect(() => {
     if (screenMode === 'ready' && pendingScrollRef.current) {
       pendingScrollRef.current = false;
-      scrollToSlipOnPhone();
+      scrollToSlipOnSubmit();
     }
-  }, [screenMode, adviceData, scrollToSlipOnPhone]);
+  }, [screenMode, adviceData, scrollToSlipOnSubmit]);
 
   const loadOfflineFallback = useCallback((currentLang: Language) => {
     const cached = readOfflineCache();
@@ -626,7 +642,15 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     setUnsupportedCrop(null);
     setSubmittedCrop(crop);
     const req = buildValidatedRequest();
-    if (!req) return;
+    if (!req) {
+      window.requestAnimationFrame(() => {
+        document.getElementById('advice-form')?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'nearest',
+        });
+      });
+      return;
+    }
     void executeAdvice(req, { scrollPhone: true });
   };
 
@@ -705,9 +729,21 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
   const handleTabSelect = useCallback(
     (tab: AppTab) => {
       setActiveTab(tab);
+      if (tab === 'advice') {
+        globalThis.setTimeout(() => {
+          const prefersReduced =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          window.scrollTo?.({
+            top: 0,
+            behavior: prefersReduced ? 'auto' : 'smooth',
+          });
+        }, 0);
+        return;
+      }
       if (isDesktop && tab === 'prices') {
         globalThis.setTimeout(() => {
-          chartSectionRef.current?.scrollIntoView({
+          chartSectionRef.current?.scrollIntoView?.({
             behavior: 'smooth',
             block: 'start',
           });
@@ -757,12 +793,11 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     return formatRupee(val, unit === 'kg' ? 2 : 0);
   };
   const isMockData = Boolean(adviceData?.is_sample) || isMockEnabled();
-  const dataSource = adviceData?.is_sample || isMockEnabled() ? 'mock' : 'agmarknet';
 
   const navTabs: { id: AppTab; label: string }[] = [
     { id: 'advice', label: t('tabs.advice') },
     { id: 'prices', label: t('tabs.prices') },
-    { id: 'reliability', label: t('tabs.reliability') },
+    { id: 'weather', label: t('tabs.weather') },
     { id: 'schemes', label: t('tabs.schemes') },
     { id: 'business', label: t('tabs.business') },
   ];
@@ -832,22 +867,15 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     </div>
   );
 
-  const renderReliabilityBlock = () => (
-    <div className="mx-auto w-full max-w-6xl px-2 py-2 md:px-3 md:py-3">
-      <Suspense
-        fallback={<TabSuspenseFallback label={t('reliability.loadingLabel')} />}
-      >
-        <ReliabilityPanel
-          reliability={reliability}
-          loading={loadingReliability}
-          error={reliabilityError}
-          dataSource={dataSource}
-          isOffline={!isOnline}
-          isSaved={!isOnline && isReliabilitySaved}
-          onRetry={retryReliability}
-        />
-      </Suspense>
-    </div>
+  const renderWeatherBlock = () => (
+    <Suspense
+      fallback={<TabSuspenseFallback label={t('weather.loadingLabel')} />}
+    >
+      <WeatherPanel
+        defaultLocation={activeMandiDisplay}
+        isOnline={isOnline}
+      />
+    </Suspense>
   );
 
   const renderSchemesBlock = () => (
@@ -1069,9 +1097,35 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     </div>
   );
 
+  useEffect(() => {
+    const handlePopState = () => {
+      if (isAdminPath()) {
+        const current = readAuthSession();
+        if (isAdminSession(current)) {
+          setAdminPageOpen(true);
+          setAuthPageMode(null);
+        } else {
+          setAdminPageOpen(false);
+          setAuthPageMode('admin');
+        }
+      } else {
+        setAdminPageOpen(false);
+        setAuthPageMode(null);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
   const handleAuthSuccess = (session: UserSession) => {
     setUserSession(session);
     setAuthPageMode(null);
+    if (isAdminSession(session)) {
+      setAdminPageOpen(true);
+      syncAdminUrl(true);
+    } else if (isAdminPath()) {
+      syncAdminUrl(false);
+    }
     if (session.mandi !== mandi) {
       setMandi(session.mandi);
       const req = buildValidatedRequest(asOf);
@@ -1084,6 +1138,8 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
   const handleSignOut = () => {
     signOutUser();
     setUserSession(null);
+    setAdminPageOpen(false);
+    syncAdminUrl(false);
   };
 
   const handleAdminSave = (nextConfig: AdminConfig) => {
@@ -1093,12 +1149,34 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     }
   };
 
-  if (adminPageOpen) {
+  const handleBrandClick = () => {
+    setMenuOpen(false);
+    if (onReturnToIntro) {
+      onReturnToIntro();
+      return;
+    }
+    window.location.reload();
+  };
+
+  const openAdminPanel = () => {
+    setAdminPageOpen(true);
+    syncAdminUrl(true);
+  };
+
+  const closeAdminOrAuth = () => {
+    setAdminPageOpen(false);
+    setAuthPageMode(null);
+    syncAdminUrl(false);
+  };
+
+  const isAdmin = isAdminSession(userSession);
+
+  if (adminPageOpen && isAdmin) {
     return (
       <AdminPage
         config={adminConfig}
         onSaveConfig={handleAdminSave}
-        onBack={() => setAdminPageOpen(false)}
+        onBack={closeAdminOrAuth}
       />
     );
   }
@@ -1107,10 +1185,11 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
     return (
       <AuthPage
         initialMode={authPageMode}
+        adminOnly={authPageMode === 'admin'}
         mandis={mandis}
         defaultMandi={mandi}
         onSuccess={handleAuthSuccess}
-        onBack={() => setAuthPageMode(null)}
+        onBack={closeAdminOrAuth}
       />
     );
   }
@@ -1127,10 +1206,11 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
           activeTab={activeTab}
           onSelectTab={handleTabSelect}
           onOpenHowItWorks={() => setHowItWorksOpen(true)}
-          onOpenAdmin={() => setAdminPageOpen(true)}
+          onOpenAdmin={isAdmin ? openAdminPanel : undefined}
           userSession={userSession}
           onOpenAuth={(mode = 'login') => setAuthPageMode(mode)}
           onSignOut={handleSignOut}
+          onBrandClick={handleBrandClick}
           isMockData={isMockData}
           canInstall={canInstall}
           showIosHint={showIosHint}
@@ -1161,7 +1241,15 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
                 </button>
                 <div className="brand-block min-w-0">
                   <div className="brand-title-row">
-                    <h1 className="brand-name">{t('appName')}</h1>
+                    <h1 className="brand-name">
+                      <button
+                        type="button"
+                        onClick={handleBrandClick}
+                        className="cursor-pointer rounded text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                      >
+                        {t('appName')}
+                      </button>
+                    </h1>
                     <span className="crop-tag">
                       {unsupportedCrop ?? pack.cropTag}
                     </span>
@@ -1246,8 +1334,8 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
 
         <main id="main-content" className="flex-1">
           {isDesktop ? (
-            activeTab === 'reliability' ? (
-              renderReliabilityBlock()
+            activeTab === 'weather' ? (
+              renderWeatherBlock()
             ) : activeTab === 'schemes' ? (
               renderSchemesBlock()
             ) : activeTab === 'business' ? (
@@ -1263,7 +1351,7 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
                   {renderPriceChartBlock(280)}
                 </div>
               )}
-              {activeTab === 'reliability' && renderReliabilityBlock()}
+              {activeTab === 'weather' && renderWeatherBlock()}
               {activeTab === 'schemes' && renderSchemesBlock()}
               {activeTab === 'business' && renderBusinessBlock()}
             </>
@@ -1283,10 +1371,11 @@ export function Home({ initialTab = 'advice' }: HomeProps = {}) {
           activeTab={activeTab}
           onSelectTab={handleTabSelect}
           onOpenHowItWorks={() => setHowItWorksOpen(true)}
-          onOpenAdmin={() => setAdminPageOpen(true)}
+          onOpenAdmin={isAdmin ? openAdminPanel : undefined}
           userSession={userSession}
           onOpenAuth={(mode = 'login') => setAuthPageMode(mode)}
           onSignOut={handleSignOut}
+          onBrandClick={handleBrandClick}
           isMockData={isMockData}
           canInstall={canInstall}
           showIosHint={showIosHint}

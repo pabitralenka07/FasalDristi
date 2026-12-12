@@ -379,7 +379,7 @@ export function AdviceForm({
           id="get-advice-btn"
           disabled={isLoading}
         >
-          <span>{pack.getAdviceBtn}</span>
+          <span>{isLoading ? pack.loadingTitle : pack.getAdviceBtn}</span>
           <svg className="btn-arrow" viewBox="0 0 24 24" aria-hidden="true">
             <path
               d="M5 12h14M13 6l6 6-6 6"

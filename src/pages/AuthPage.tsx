@@ -4,6 +4,7 @@ import {
   EyeOff,
   Lock,
   Phone,
+  Shield,
   Sprout,
   User,
   UserPlus,
@@ -20,10 +21,11 @@ import {
 import { getPack } from '../lib/advisorI18n';
 import type { Language, MandiId, MandiInfo } from '../types/advisor';
 
-export type AuthMode = 'login' | 'signup';
+export type AuthMode = 'login' | 'signup' | 'admin';
 
 interface AuthPageProps {
   initialMode?: AuthMode;
+  adminOnly?: boolean;
   mandis: MandiInfo[];
   defaultMandi: MandiId;
   onSuccess: (session: UserSession) => void;
@@ -32,6 +34,7 @@ interface AuthPageProps {
 
 export function AuthPage({
   initialMode = 'login',
+  adminOnly = false,
   mandis,
   defaultMandi,
   onSuccess,
@@ -41,7 +44,7 @@ export function AuthPage({
   const lang: Language = i18n.language.startsWith('or') ? 'or' : 'en';
   const pack = getPack(lang);
 
-  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [mode, setMode] = useState<AuthMode>(adminOnly ? 'admin' : initialMode);
   const [name, setName] = useState<string>('');
   const [phone, setPhone] = useState<string>('');
   const [mandi, setMandi] = useState<MandiId>(defaultMandi);
@@ -63,14 +66,18 @@ export function AuthPage({
 
     try {
       const session =
-        mode === 'login'
-          ? await signInUser({ phone, password })
-          : await signUpUser({
+        mode === 'signup'
+          ? await signUpUser({
               name,
               phone,
               mandi,
               password,
               confirmPassword,
+            })
+          : await signInUser({
+              phone,
+              password,
+              requireAdmin: mode === 'admin',
             });
       onSuccess(session);
     } catch (err) {
@@ -125,7 +132,7 @@ export function AuthPage({
                 </span>
               </div>
               <h1 className="mt-1 text-2xl font-bold leading-tight text-text">
-                {t('auth.pageTitle')}
+                {adminOnly ? t('admin.pageTitle') : t('auth.pageTitle')}
               </h1>
               <p className="mt-1 text-base text-text-muted">
                 {t('auth.heroCaption')}
@@ -146,49 +153,60 @@ export function AuthPage({
           </section>
 
           <section className="p-3 md:p-4 lg:col-span-7">
-            <div
-              role="tablist"
-              aria-label={t('auth.pageTitle')}
-              className="grid grid-cols-2 gap-1 rounded-xl border border-background-muted bg-background p-0.5"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'login'}
-                onClick={() => switchMode('login')}
-                className={`min-h-[48px] rounded-xl px-2 py-1 text-base font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  mode === 'login'
-                    ? 'bg-primary text-white shadow-sm'
-                    : 'text-text-muted hover:text-text'
-                }`}
+            {adminOnly ? (
+              <div className="inline-flex items-center gap-1 rounded-full border border-primary/25 bg-primary-soft px-2 py-0.5 text-xs font-bold text-primary-dark">
+                <Shield size={14} aria-hidden="true" />
+                <span>{t('auth.adminTab')}</span>
+              </div>
+            ) : (
+              <div
+                role="tablist"
+                aria-label={t('auth.pageTitle')}
+                className="grid grid-cols-2 gap-1 rounded-xl border border-background-muted bg-background p-0.5"
               >
-                {t('auth.loginTab')}
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={mode === 'signup'}
-                onClick={() => switchMode('signup')}
-                className={`min-h-[48px] rounded-xl px-2 py-1 text-base font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                  mode === 'signup'
-                    ? 'bg-primary text-white shadow-sm'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                {t('auth.signupTab')}
-              </button>
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'login'}
+                  onClick={() => switchMode('login')}
+                  className={`min-h-[48px] rounded-xl px-2 py-1 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-base ${
+                    mode === 'login'
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  {t('auth.loginTab')}
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === 'signup'}
+                  onClick={() => switchMode('signup')}
+                  className={`min-h-[48px] rounded-xl px-2 py-1 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:text-base ${
+                    mode === 'signup'
+                      ? 'bg-primary text-white shadow-sm'
+                      : 'text-text-muted hover:text-text'
+                  }`}
+                >
+                  {t('auth.signupTab')}
+                </button>
+              </div>
+            )}
 
             <div className="mt-3">
               <h2 className="text-xl font-bold text-text">
                 {mode === 'login'
                   ? t('auth.loginHeading')
-                  : t('auth.signupHeading')}
+                  : mode === 'admin'
+                    ? t('auth.adminHeading')
+                    : t('auth.signupHeading')}
               </h2>
               <p className="mt-0.5 text-sm text-text-muted">
                 {mode === 'login'
                   ? t('auth.loginSubheading')
-                  : t('auth.signupSubheading')}
+                  : mode === 'admin'
+                    ? t('auth.adminSubheading')
+                    : t('auth.signupSubheading')}
               </p>
             </div>
 
@@ -280,7 +298,7 @@ export function AuthPage({
                     name="password"
                     type={showPassword ? 'text' : 'password'}
                     autoComplete={
-                      mode === 'login' ? 'current-password' : 'new-password'
+                      mode !== 'signup' ? 'current-password' : 'new-password'
                     }
                     placeholder={t('auth.passwordPlaceholder')}
                     value={password}
@@ -347,33 +365,40 @@ export function AuthPage({
                 {mode === 'signup' && (
                   <UserPlus size={18} aria-hidden="true" />
                 )}
+                {mode === 'admin' && (
+                  <Shield size={18} aria-hidden="true" />
+                )}
                 <span>
                   {mode === 'login'
                     ? t('auth.loginSubmit')
-                    : t('auth.signupSubmit')}
+                    : mode === 'admin'
+                      ? t('auth.adminSubmit')
+                      : t('auth.signupSubmit')}
                 </span>
               </button>
             </form>
 
             <div className="mt-3 flex flex-col items-start gap-1 border-t border-background-muted pt-2 sm:flex-row sm:items-center sm:justify-between">
-              <button
-                type="button"
-                onClick={() =>
-                  switchMode(mode === 'login' ? 'signup' : 'login')
-                }
-                className="text-sm font-bold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              >
-                {mode === 'login'
-                  ? t('auth.switchToSignup')
-                  : t('auth.switchToLogin')}
-              </button>
+              {!adminOnly && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    switchMode(mode === 'login' ? 'signup' : 'login')
+                  }
+                  className="text-sm font-bold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {mode === 'login'
+                    ? t('auth.switchToSignup')
+                    : t('auth.switchToLogin')}
+                </button>
+              )}
 
               <button
                 type="button"
                 onClick={onBack}
                 className="text-sm font-semibold text-text-muted hover:text-text hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
-                {t('auth.continueGuest')}
+                {adminOnly ? t('auth.backToApp') : t('auth.continueGuest')}
               </button>
             </div>
           </section>

@@ -1,10 +1,13 @@
 import type { MandiId } from '../types/advisor';
 
+export type UserRole = 'admin' | 'farmer';
+
 export interface UserSession {
   id: string;
   name: string;
   phone: string;
   mandi: MandiId;
+  role: UserRole;
   createdAt: string;
 }
 
@@ -14,6 +17,16 @@ interface StoredUser extends UserSession {
 
 const USERS_KEY = 'fd:v1:auth_users';
 const SESSION_KEY = 'fd:v1:auth_session';
+
+export const ADMIN_PHONE = '9999999999';
+export const ADMIN_DEFAULT_PASSWORD =
+  import.meta.env.VITE_ADMIN_PASSWORD || 'FasalAdmin@2026';
+
+export function isAdminSession(
+  session: UserSession | null | undefined,
+): boolean {
+  return session?.role === 'admin';
+}
 
 export function normalizeIndianPhone(raw: string): string | null {
   const digits = raw.replace(/[\s+()-]/g, '');
@@ -64,6 +77,7 @@ function toPublicSession(user: StoredUser): UserSession {
     name: user.name,
     phone: user.phone,
     mandi: user.mandi,
+    role: user.role === 'admin' ? 'admin' : 'farmer',
     createdAt: user.createdAt,
   };
 }
@@ -83,6 +97,7 @@ export function readAuthSession(): UserSession | null {
         name: parsed.name,
         phone: parsed.phone,
         mandi: parsed.mandi === 'Udala' ? 'Udala' : 'Hindol',
+        role: parsed.role === 'admin' ? 'admin' : 'farmer',
         createdAt: parsed.createdAt ?? '',
       };
     }
@@ -144,7 +159,7 @@ export async function signUpUser(input: {
   }
 
   const users = readUsers();
-  if (users.some((u) => u.phone === normalizedPhone)) {
+  if (normalizedPhone === ADMIN_PHONE || users.some((u) => u.phone === normalizedPhone)) {
     throw new AuthError('phoneExists');
   }
 
@@ -154,6 +169,7 @@ export async function signUpUser(input: {
     name,
     phone: normalizedPhone,
     mandi: input.mandi,
+    role: 'farmer',
     createdAt: new Date().toISOString(),
     passwordHash,
   };
@@ -166,9 +182,30 @@ export async function signUpUser(input: {
 export async function signInUser(input: {
   phone: string;
   password: string;
+  requireAdmin?: boolean;
 }): Promise<UserSession> {
   const normalizedPhone = normalizeIndianPhone(input.phone);
   if (!normalizedPhone || input.password.length === 0) {
+    throw new AuthError('invalidCredentials');
+  }
+
+  if (normalizedPhone === ADMIN_PHONE) {
+    if (input.password !== ADMIN_DEFAULT_PASSWORD) {
+      throw new AuthError('invalidCredentials');
+    }
+    const adminSession: UserSession = {
+      id: 'admin_root',
+      name: 'Admin',
+      phone: ADMIN_PHONE,
+      mandi: 'Hindol',
+      role: 'admin',
+      createdAt: new Date().toISOString(),
+    };
+    saveAuthSession(adminSession);
+    return adminSession;
+  }
+
+  if (input.requireAdmin) {
     throw new AuthError('invalidCredentials');
   }
 

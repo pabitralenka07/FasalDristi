@@ -1,12 +1,12 @@
 import {
   Briefcase,
+  CloudSun,
   HelpCircle,
   Landmark,
   LineChart,
   LogIn,
   LogOut,
   Shield,
-  ShieldCheck,
   Sprout,
   UserCheck,
   X,
@@ -30,6 +30,7 @@ interface LeftMenuBarProps {
   userSession?: UserSession | null;
   onOpenAuth?: (mode?: 'login' | 'signup') => void;
   onSignOut?: () => void;
+  onBrandClick?: () => void;
   isMockData: boolean;
   canInstall: boolean;
   showIosHint: boolean;
@@ -40,7 +41,7 @@ interface LeftMenuBarProps {
 const NAV_ITEMS: { id: AppTab; labelKey: string; Icon: typeof Sprout }[] = [
   { id: 'advice', labelKey: 'tabs.advice', Icon: Sprout },
   { id: 'prices', labelKey: 'tabs.prices', Icon: LineChart },
-  { id: 'reliability', labelKey: 'tabs.reliability', Icon: ShieldCheck },
+  { id: 'weather', labelKey: 'tabs.weather', Icon: CloudSun },
   { id: 'schemes', labelKey: 'tabs.schemes', Icon: Landmark },
   { id: 'business', labelKey: 'tabs.business', Icon: Briefcase },
 ];
@@ -56,6 +57,7 @@ export function LeftMenuBar({
   userSession = null,
   onOpenAuth,
   onSignOut,
+  onBrandClick,
   isMockData,
   canInstall,
   showIosHint,
@@ -102,6 +104,13 @@ export function LeftMenuBar({
     onOpenHowItWorks();
   };
 
+  const handleBrandClick = () => {
+    if (variant === 'drawer') {
+      onClose?.();
+    }
+    onBrandClick?.();
+  };
+
   const menuBody = (
     <div className="flex h-full flex-col justify-between gap-1 p-2">
       <div className="flex flex-col gap-1">
@@ -115,11 +124,23 @@ export function LeftMenuBar({
             />
             {variant === 'sidebar' ? (
               <h1 className="truncate text-xl font-bold leading-tight text-primary">
-                {t('appName')}
+                <button
+                  type="button"
+                  onClick={handleBrandClick}
+                  className="cursor-pointer rounded text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {t('appName')}
+                </button>
               </h1>
             ) : (
               <span className="truncate text-lg font-bold leading-tight text-primary">
-                {t('appName')}
+                <button
+                  type="button"
+                  onClick={handleBrandClick}
+                  className="cursor-pointer rounded text-left transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {t('appName')}
+                </button>
               </span>
             )}
           </div>
@@ -201,6 +222,11 @@ export function LeftMenuBar({
               <div className="flex items-center gap-1 px-1 text-sm font-bold leading-tight text-primary-dark">
                 <UserCheck size={16} aria-hidden="true" className="shrink-0" />
                 <span className="truncate">{userSession.name}</span>
+                {userSession.role === 'admin' && (
+                  <span className="ml-auto rounded-full bg-primary px-1 py-0.5 text-xs font-bold text-white">
+                    Admin
+                  </span>
+                )}
               </div>
               {onSignOut && (
                 <button

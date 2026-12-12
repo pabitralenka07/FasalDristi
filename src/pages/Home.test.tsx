@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import i18n from '../i18n';
 import { Home } from './Home';
@@ -110,6 +110,21 @@ describe('Home integration', () => {
         screen.getByText(/Sell now — lock in the latest mandi rate/i),
       ).toBeInTheDocument();
     });
+
+    fireEvent.change(screen.getByLabelText('Mandi'), {
+      target: { value: 'Udala' },
+    });
+    fireEvent.change(screen.getByLabelText(/Quantity/i), {
+      target: { value: '18' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Get advice' }));
+
+    await waitFor(() => {
+      const slip = document.getElementById('result-slip');
+      expect(slip).not.toBeNull();
+      expect(within(slip!).getByText(/Udala/i)).toBeInTheDocument();
+      expect(within(slip!).getByText(/18 quintals/i)).toBeInTheDocument();
+    });
   });
 
   it('shows offline banner when connection drops and clears when back online', async () => {
@@ -181,11 +196,27 @@ describe('Home integration', () => {
       ).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'How reliable' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Weather' }));
     await waitFor(() => {
       expect(
-        screen.getByText(/How reliable is this forecast\?/i),
+        screen.getByRole('heading', { name: /Location Weather/i }),
       ).toBeInTheDocument();
     });
+    expect(screen.getByLabelText(/Enter location/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Previous Weather/i }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: /Future Weather/i }),
+    ).toBeInTheDocument();
+
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    fireEvent.click(screen.getByRole('button', { name: 'Advice' }));
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: 'Get advice' }),
+      ).toBeInTheDocument();
+    });
+    scrollSpy.mockRestore();
   });
 });
