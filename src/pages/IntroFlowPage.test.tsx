@@ -111,13 +111,11 @@ describe('IntroFlowPage', () => {
       name: /Connect & share/i,
     });
     expect(footerNav).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /GitHub/i })).toHaveAttribute(
+    expect(screen.queryByRole('link', { name: /GitHub/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Source Code/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Instagram/i })).toHaveAttribute(
       'href',
-      'https://github.com/pabitralenka07',
-    );
-    expect(screen.getByRole('link', { name: /Source Code/i })).toHaveAttribute(
-      'href',
-      'https://github.com/pabitralenka07/FasalDristi',
+      'https://www.instagram.com/',
     );
     expect(screen.getByRole('link', { name: /WhatsApp/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Email/i })).toHaveAttribute(

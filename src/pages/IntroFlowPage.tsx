@@ -3,8 +3,7 @@ import {
   Briefcase,
   ChevronLeft,
   ChevronRight,
-  Code2,
-  Github,
+  Instagram,
   Landmark,
   Mail,
   MessageCircle,
@@ -360,26 +359,20 @@ export function IntroFlowPage({ onEnter }: IntroFlowPageProps) {
             className="flex flex-wrap items-center justify-center gap-1"
           >
             <a
-              href="https://github.com/pabitralenka07"
+              href={
+                import.meta.env.VITE_INSTAGRAM_URL ||
+                'https://www.instagram.com/'
+              }
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-background-muted bg-background-card px-2 py-0.5 text-xs font-bold text-text transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-dark"
             >
-              <Github size={14} aria-hidden="true" />
-              <span>{t('footer.github')}</span>
-            </a>
-            <a
-              href="https://github.com/pabitralenka07/FasalDristi"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-[36px] items-center gap-1 rounded-xl border border-background-muted bg-background-card px-2 py-0.5 text-xs font-bold text-text transition-colors hover:border-primary/40 hover:bg-primary-soft/50 hover:text-primary-dark"
-            >
-              <Code2 size={14} aria-hidden="true" />
-              <span>{t('footer.repository')}</span>
+              <Instagram size={14} aria-hidden="true" />
+              <span>{t('footer.instagram')}</span>
             </a>
             <a
               href={`https://wa.me/?text=${encodeURIComponent(
-                'FasalDrishti — Odisha Smart Mandi Advisor: https://github.com/pabitralenka07/FasalDristi',
+                'FasalDrishti — Odisha Smart Mandi Advisor',
               )}`}
               target="_blank"
               rel="noopener noreferrer"
