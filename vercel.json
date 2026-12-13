@@ -1,0 +1,30 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend-new",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "backend": {
+      "root": "backend",
+      "entrypoint": "main:app"
+    }
+  },
+  "rewrites": [
+    { "source": "/mandis", "destination": { "service": "backend" } },
+    { "source": "/advise", "destination": { "service": "backend" } },
+    { "source": "/history", "destination": { "service": "backend" } },
+    { "source": "/actual", "destination": { "service": "backend" } },
+    { "source": "/send", "destination": { "service": "backend" } },
+    { "source": "/login", "destination": { "service": "backend" } },
+    { "source": "/me", "destination": { "service": "backend" } },
+    { "source": "/logout", "destination": { "service": "backend" } },
+    { "source": "/admin/ping", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ]
+}
